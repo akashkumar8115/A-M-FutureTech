@@ -1,5 +1,4 @@
 import { NextResponse } from 'next/server';
-import { getEmailErrorMessage } from '@/lib/email';
 import { jsonError, jsonSuccess, readJsonBody } from '@/lib/api';
 import { quoteSchema, firstZodError } from '@/lib/schemas';
 import { submitEnquiry } from '@/lib/submit-enquiry';
@@ -30,7 +29,7 @@ export async function POST(request: Request) {
   } catch (error) {
     console.error('[api/quote] Quote route error', error);
     return NextResponse.json(
-      { success: false, message: getEmailErrorMessage(error) || 'Unable to submit quote request right now.' },
+      { success: false, message: 'Unable to submit quote request right now.' },
       { status: 500 },
     );
   }

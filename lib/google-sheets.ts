@@ -2,8 +2,9 @@ import { SHEET_NAMES } from '@/lib/constants';
 import { toDriveImageUrl } from '@/lib/drive';
 
 type SheetPayload = {
-  action?: 'append' | 'list' | 'seed-blogs';
+  action?: 'append' | 'list' | 'seed-blogs' | 'update' | 'delete';
   sheet: string;
+  id?: string;
   secret?: string;
   values?: Record<string, string>;
   rows?: Record<string, string>[];
@@ -97,6 +98,34 @@ export async function fetchBlogsFromSheet() {
 
 export async function seedBlogsToSheet(rows: Record<string, string>[]) {
   return callSheetsWebhook({ action: 'seed-blogs', sheet: SHEET_NAMES.blogs, rows });
+}
+
+export async function updateSheetRow(
+  sheet: string,
+  id: string,
+  values: Record<string, string>,
+) {
+  try {
+    const result = await callSheetsWebhook({ action: 'update', sheet, id, values });
+    if (!result) return { ok: false, skipped: true };
+    if (result.success === false) throw new Error(result.message || 'Google Sheets update failed.');
+    return { ok: true, skipped: false };
+  } catch (error) {
+    console.error('[sheets] Update failed', { sheet, id, error: error instanceof Error ? error.message : error });
+    return { ok: false, skipped: false };
+  }
+}
+
+export async function deleteSheetRow(sheet: string, id: string) {
+  try {
+    const result = await callSheetsWebhook({ action: 'delete', sheet, id });
+    if (!result) return { ok: false, skipped: true };
+    if (result.success === false) throw new Error(result.message || 'Google Sheets delete failed.');
+    return { ok: true, skipped: false };
+  } catch (error) {
+    console.error('[sheets] Delete failed', { sheet, id, error: error instanceof Error ? error.message : error });
+    return { ok: false, skipped: false };
+  }
 }
 
 export function isSheetsConfigured() {

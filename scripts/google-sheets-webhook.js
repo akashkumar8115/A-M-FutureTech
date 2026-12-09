@@ -124,6 +124,46 @@ function doPost(e) {
     return ContentService.createTextOutput(JSON.stringify({ success: true, sheet: body.sheet })).setMimeType(ContentService.MimeType.JSON);
   }
 
+  if (body.action === 'update' && body.id && body.values) {
+    const sheet = ensureSheet(body.sheet);
+    const headers = getSheetHeaders(sheet, body.sheet);
+    const idHeaders = ['Submission ID', 'Record ID', 'ID'];
+    const idHeader = idHeaders.find((header) => headers.includes(header));
+    if (!idHeader) {
+      return ContentService.createTextOutput(JSON.stringify({ success: false, message: 'Stable record ID column is not configured.' })).setMimeType(ContentService.MimeType.JSON);
+    }
+    const idColumn = headers.indexOf(idHeader) + 1;
+    const found = sheet.createTextFinder(String(body.id)).matchEntireCell(true).findAll();
+    const row = found.map((range) => range.getRow()).find((value) => value > 1 && sheet.getRange(value, idColumn).getValue() === String(body.id));
+    if (!row) {
+      return ContentService.createTextOutput(JSON.stringify({ success: false, message: 'Record not found.' })).setMimeType(ContentService.MimeType.JSON);
+    }
+    headers.forEach((header, index) => {
+      if (Object.prototype.hasOwnProperty.call(body.values, header)) {
+        sheet.getRange(row, index + 1).setValue(sanitizeCell(body.values[header]));
+      }
+    });
+    return ContentService.createTextOutput(JSON.stringify({ success: true, sheet: body.sheet })).setMimeType(ContentService.MimeType.JSON);
+  }
+
+  if (body.action === 'delete' && body.id) {
+    const sheet = ensureSheet(body.sheet);
+    const headers = getSheetHeaders(sheet, body.sheet);
+    const idHeaders = ['Submission ID', 'Record ID', 'ID'];
+    const idHeader = idHeaders.find((header) => headers.includes(header));
+    if (!idHeader) {
+      return ContentService.createTextOutput(JSON.stringify({ success: false, message: 'Stable record ID column is not configured.' })).setMimeType(ContentService.MimeType.JSON);
+    }
+    const idColumn = headers.indexOf(idHeader) + 1;
+    for (let row = sheet.getLastRow(); row > 1; row--) {
+      if (String(sheet.getRange(row, idColumn).getValue()) === String(body.id)) {
+        sheet.deleteRow(row);
+        return ContentService.createTextOutput(JSON.stringify({ success: true, sheet: body.sheet })).setMimeType(ContentService.MimeType.JSON);
+      }
+    }
+    return ContentService.createTextOutput(JSON.stringify({ success: false, message: 'Record not found.' })).setMimeType(ContentService.MimeType.JSON);
+  }
+
   return ContentService.createTextOutput(JSON.stringify({ success: false, message: 'Unsupported action' })).setMimeType(ContentService.MimeType.JSON);
 }
 

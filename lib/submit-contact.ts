@@ -56,12 +56,11 @@ export async function submitContactEnquiry(data: ContactFormPayload) {
   const submittedAt = formatSheetTimestamp();
   const values = buildContactSheetValues(data, submissionId, submittedAt);
 
-  await saveSubmission('contact', values);
-
   const sheetResult = await appendToSheet(SHEET_NAMES.contact, values, { requireSuccess: true });
   if (!sheetResult.ok) {
     throw new Error('Unable to submit your enquiry right now. Please try again.');
   }
+  await saveSubmission('contact', values);
 
   return { submissionId, submittedAt };
 }
