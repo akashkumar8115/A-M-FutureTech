@@ -24,7 +24,6 @@ async function callSheetsWebhook(payload: SheetPayload) {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ ...payload, secret }),
-    cache: 'no-store',
   });
 
   if (!response.ok) {
