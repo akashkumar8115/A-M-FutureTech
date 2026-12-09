@@ -49,8 +49,8 @@ export async function appendToSheet(
       }
       return { ok: false, skipped: true };
     }
-    if (result.success === false) {
-      throw new Error(result.message || 'Google Sheets webhook rejected the submission.');
+    if (result.success !== true) {
+      throw new Error(typeof result.message === 'string' ? result.message : 'Google Sheets webhook did not confirm the submission.');
     }
     return { ok: true, skipped: false };
   } catch (error) {

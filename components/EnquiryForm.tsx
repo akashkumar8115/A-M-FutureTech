@@ -42,6 +42,7 @@ export function EnquiryForm({
   const [form, setForm] = useState(initialState);
   const [status, setStatus] = useState<{ type: 'idle' | 'success' | 'error'; message: string }>({ type: 'idle', message: '' });
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [submissionId, setSubmissionId] = useState('');
 
   const handleChange = (field: keyof typeof initialState, value: string | boolean) => {
     setForm((prev) => ({ ...prev, [field]: value }));
@@ -58,10 +59,12 @@ export function EnquiryForm({
         throw new Error(firstZodError(parsed.error));
       }
 
+      const requestId = endpoint === '/api/quote' ? submissionId || window.crypto.randomUUID() : '';
+      if (endpoint === '/api/quote' && !submissionId) setSubmissionId(requestId);
       const response = await fetch(endpoint, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(parsed.data),
+        body: JSON.stringify(endpoint === '/api/quote' ? { ...parsed.data, submissionId: requestId } : parsed.data),
       });
       const result = await readApiResponse(response);
       if (!response.ok || result.success === false) {
@@ -70,6 +73,7 @@ export function EnquiryForm({
 
       setStatus({ type: 'success', message: result.message });
       setForm(initialState);
+      setSubmissionId('');
     } catch (error) {
       setStatus({ type: 'error', message: error instanceof Error ? error.message : 'Unable to submit the form.' });
     } finally {

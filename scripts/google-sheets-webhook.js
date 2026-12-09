@@ -38,7 +38,7 @@ const HEADERS = {
     'Privacy Consent',
     'Lead Status',
   ],
-  [SHEETS.quote]: ['Submitted At', 'Full Name', 'Job Title', 'Company Name', 'Email', 'Phone', 'Website', 'Service Required', 'Project Budget', 'Timeline', 'How Heard', 'Project Details', 'Consent'],
+  [SHEETS.quote]: ['Submission ID', 'Submitted At', 'Full Name', 'Job Title', 'Company Name', 'Email', 'Phone', 'Website', 'Service Required', 'Project Budget', 'Timeline', 'How Heard', 'Project Details', 'Consent'],
   [SHEETS.careers]: ['Submitted At', 'Full Name', 'Email', 'Phone', 'City', 'LinkedIn', 'Position', 'Experience', 'Current Company', 'Notice Period', 'Expected CTC', 'Resume', 'Message', 'Consent'],
   [SHEETS.zschool]: ['Submitted At', 'Full Name', 'Email', 'Phone', 'School Name', 'Location', 'Classes', 'Message'],
 };
@@ -99,6 +99,14 @@ function appendObject(sheetName, values) {
   sheet.appendRow(headers.map((header) => sanitizeCell(values[header] || '')));
 }
 
+function ensureSubmissionIdColumn(sheet) {
+  const headers = getSheetHeaders(sheet, SHEETS.quote);
+  if (headers.includes('Submission ID')) return headers;
+  const column = headers.length + 1;
+  sheet.getRange(1, column).setValue('Submission ID');
+  return headers.concat('Submission ID');
+}
+
 function doPost(e) {
   const body = JSON.parse(e.postData.contents || '{}');
   const expected = getSecret();
@@ -120,6 +128,27 @@ function doPost(e) {
   }
 
   if (body.action === 'append' && body.values) {
+    if (body.sheet === SHEETS.quote && body.values['Submission ID']) {
+      const lock = LockService.getScriptLock();
+      if (!lock.tryLock(10000)) {
+        return ContentService.createTextOutput(JSON.stringify({ success: false, message: 'Quote sheet is busy. Please retry.' })).setMimeType(ContentService.MimeType.JSON);
+      }
+      try {
+        const sheet = ensureSheet(SHEETS.quote);
+        const headers = ensureSubmissionIdColumn(sheet);
+        const idColumn = headers.indexOf('Submission ID') + 1;
+        const existingIds = sheet.getLastRow() > 1
+          ? sheet.getRange(2, idColumn, sheet.getLastRow() - 1, 1).getValues().flat().map(String)
+          : [];
+        if (existingIds.includes(String(body.values['Submission ID']))) {
+          return ContentService.createTextOutput(JSON.stringify({ success: true, duplicate: true, submissionId: body.values['Submission ID'], sheet: body.sheet })).setMimeType(ContentService.MimeType.JSON);
+        }
+        appendObject(body.sheet, body.values);
+        return ContentService.createTextOutput(JSON.stringify({ success: true, submissionId: body.values['Submission ID'], sheet: body.sheet })).setMimeType(ContentService.MimeType.JSON);
+      } finally {
+        lock.releaseLock();
+      }
+    }
     appendObject(body.sheet, body.values);
     return ContentService.createTextOutput(JSON.stringify({ success: true, sheet: body.sheet })).setMimeType(ContentService.MimeType.JSON);
   }
